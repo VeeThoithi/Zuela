@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nessa.zuela.brain.AiProvider
 import com.nessa.zuela.brain.Personality
 import com.nessa.zuela.util.NotificationAccess
 import com.nessa.zuela.wake.WakeWordService
@@ -373,21 +374,45 @@ private fun SettingsDialog(vm: ZuelaViewModel, onDismiss: () -> Unit) {
 
                 HorizontalDivider()
 
-                // ---- API key ----
-                SectionLabel("AI (Groq — free)")
+                // ---- AI provider + API key ----
+                SectionLabel("AI provider")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AiProvider.entries.forEach { option ->
+                        FilterChip(
+                            selected = vm.aiProvider == option,
+                            onClick = {
+                                vm.selectAiProvider(option)
+                                // Don't carry a typed key over to a different provider.
+                                keyInput = ""
+                            },
+                            label = { Text(option.displayName) },
+                        )
+                    }
+                }
+
+                val provider = vm.aiProvider
                 Text(
-                    if (vm.apiKeySet)
-                        "A Groq API key is saved. Paste a new one to replace it."
-                    else
-                        "Open questions use Groq (free, worldwide). Get a key at " +
-                            "console.groq.com/keys. Time, alarms, calls, memory and opening " +
-                            "apps all work without it.",
+                    if (vm.hasApiKey(provider)) {
+                        "A ${provider.displayName} API key is saved. Paste a new one to replace it."
+                    } else {
+                        when (provider) {
+                            AiProvider.GROQ ->
+                                "Open questions use Groq (free, worldwide). Get a key at " +
+                                    "console.groq.com/keys. Time, alarms, calls, memory and " +
+                                    "opening apps all work without it."
+
+                            AiProvider.CLAUDE ->
+                                "Open questions use Claude. Get a key at " +
+                                    "console.anthropic.com. Time, alarms, calls, memory and " +
+                                    "opening apps all work without it."
+                        }
+                    },
                     fontSize = 13.sp,
                 )
                 OutlinedTextField(
                     value = keyInput,
                     onValueChange = { keyInput = it },
-                    label = { Text("Groq API key") },
+                    label = { Text("${provider.displayName} API key") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
@@ -402,7 +427,7 @@ private fun SettingsDialog(vm: ZuelaViewModel, onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (keyInput.isNotBlank()) vm.saveApiKey(keyInput)
+                    if (keyInput.isNotBlank()) vm.saveApiKey(vm.aiProvider, keyInput)
                     onDismiss()
                 }
             ) { Text("Save") }

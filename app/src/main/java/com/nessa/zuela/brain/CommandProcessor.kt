@@ -45,10 +45,13 @@ class CommandProcessor(
         val text = raw.lowercase(Locale.ROOT).trim().trimEnd('.', '?', '!')
         val cleaned = text
             .replace(Regex("^(hey|hi|ok|okay|yo)\\s+\\w+\\b"), "")
+            // Drop leftover spaces/punctuation (e.g. "hey zuela, open maps") so the
+            // polite-prefix strip and the anchored command patterns see a clean start.
+            .replace(Regex("^[,;:\\-\\s]+"), "")
             .replace(
                 Regex(
-                    "^(please|can you|could you|would you|will you|i want to|" +
-                        "i want you to|i'd like to|i would like to|kindly|go ahead and)\\s+"
+                    "^((please|can you|could you|would you|will you|i want to|" +
+                        "i want you to|i'd like to|i would like to|kindly|go ahead and)\\s+)+"
                 ),
                 ""
             )
@@ -108,7 +111,11 @@ class CommandProcessor(
         // ----- stopwatch & pomodoro -----
         if (POMODORO_REGEX.containsMatchIn(cleaned)) return startPomodoro()
         if (STOPWATCH_START_REGEX.containsMatchIn(cleaned)) return startStopwatch()
-        if (STOPWATCH_STOP_REGEX.containsMatchIn(cleaned)) return reportStopwatch(reset = cleaned.contains("stop"))
+        if (STOPWATCH_STOP_REGEX.containsMatchIn(cleaned)) {
+            // Only reset when the user actually says the word "stop". A plain
+            // contains("stop") is always true because "stopwatch" contains it.
+            return reportStopwatch(reset = STOPWATCH_RESET_REGEX.containsMatchIn(cleaned))
+        }
 
         // ----- reminders / alarms / timers (with follow-ups) -----
         if (TIMER_REGEX.containsMatchIn(cleaned)) return setTimer(cleaned)
@@ -594,8 +601,11 @@ class CommandProcessor(
         val DATE_REGEX = Regex("what('s| is)? (the date|today's date)|what day is it|^date$")
         val TIMER_REGEX = Regex("(set|start)( a)? timer")
         val ALARM_REGEX = Regex("(set|create)( an?)? alarm|wake me( up)?")
-        val OPEN_REGEX = Regex("\\b(open|launch|go to|start up|fire up)\\s+(.+)$")
-        val CALL_REGEX = Regex("\\b(call|phone|dial|ring)\\s+(.+)$")
+
+        // Anchored with ^ so only utterances that BEGIN with the verb count as commands.
+        // (Polite prefixes like "please" / "can you" are stripped into `cleaned` first.)
+        val OPEN_REGEX = Regex("^(open|launch|go to|start up|fire up)\\s+(.+)$")
+        val CALL_REGEX = Regex("^(call|phone|dial|ring)\\s+(.+)$")
 
         val REMEMBER_REGEX = Regex("^(remember|keep in mind)\\s+(?:that\\s+)?(.+)$")
         val FORGET_REGEX = Regex("^forget\\s+(?:that\\s+|about\\s+)?(.+)$")
@@ -639,6 +649,9 @@ class CommandProcessor(
         val STOPWATCH_START_REGEX = Regex("(?:start|begin)(?: a| the)? stopwatch")
         val STOPWATCH_STOP_REGEX =
             Regex("stop(?: the)? stopwatch|stopwatch time|how long (?:on|has|is) the stopwatch|check(?: the)? stopwatch")
+
+        // The standalone word "stop" (so "stopwatch" does NOT match) → stop and reset.
+        val STOPWATCH_RESET_REGEX = Regex("\\bstop\\b")
 
         val SPOTIFY_REGEX = Regex("^(?:play|put on)\\s+(.+)$")
         val WEB_SEARCH_REGEX = Regex("^(?:search|google|look up|search for)(?: for)?\\s+(.+)$")

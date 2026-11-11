@@ -34,7 +34,8 @@ import java.util.Locale
 /**
  * Foreground service that keeps the microphone open listening for "Hey Zuela".
  * When the wake word is heard it beeps, listens for one command, answers it
- * out loud (rule-based first, then Claude), and goes back to waiting.
+ * out loud (rule-based first, then the selected AI provider), and goes back
+ * to waiting.
  *
  * Note: continuous listening uses noticeable battery — the in-app toggle
  * makes that trade-off explicit to the user.
@@ -63,7 +64,8 @@ class WakeWordService : Service() {
         tts = TextToSpeechManager(this)
         commands = CommandProcessor(this, store)
         brain = AssistantBrain(
-            apiKeyProvider = { store.apiKey() },
+            apiKeyProvider = { provider -> store.apiKey(provider) },
+            providerProvider = { store.aiProvider() },
             contextProvider = { store.systemContext() },
         )
 
